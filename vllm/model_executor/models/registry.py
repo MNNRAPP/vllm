@@ -641,6 +641,20 @@ class _ModelRegistry:
         auto_map: dict[str, str] = getattr(model_config.hf_config, "auto_map",
                                            None) or dict()
 
+        # Transformers keeps `auto_map` on built-in config classes even when
+        # it declined to run the remote code, so check the flag here too.
+        if auto_map and not model_config.trust_remote_code:
+            if getattr(transformers, architecture, None) is None:
+                if model_config.model_impl != "transformers":
+                    return None
+                raise ValueError(
+                    f"{architecture!r} is not a registered model in the "
+                    "Transformers library and loading it from the model "
+                    "config's 'auto_map' requires custom code. Set "
+                    "`trust_remote_code=True` (`--trust-remote-code`) only "
+                    "for repositories you trust.")
+            auto_map = {}
+
         # Make sure that config class is always initialized before model class,
         # otherwise the model class won't be able to access the config class,
         # the expected auto_map should have correct order like:

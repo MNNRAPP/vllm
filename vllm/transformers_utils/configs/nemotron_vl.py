@@ -10,14 +10,30 @@
 #     LICENSE is in incl_licenses directory.
 # --------------------------------------------------------
 
+from contextvars import ContextVar
+
 from transformers import LlamaConfig
 from transformers.configuration_utils import PretrainedConfig
 from transformers.dynamic_module_utils import get_class_from_dynamic_module
+
+# Set only by `from_pretrained` from the caller's argument. It is deliberately
+# not an `__init__` parameter, because `__init__` also receives every key of
+# the (untrusted) config.json.
+_TRUST_REMOTE_CODE: ContextVar[bool] = ContextVar(
+    "nemotron_vl_trust_remote_code", default=False)
 
 
 class Nemotron_Nano_VL_Config(PretrainedConfig):
     model_type = 'Llama_Nemotron_Nano_VL'
     is_composition = True
+
+    @classmethod
+    def from_pretrained(cls, *args, trust_remote_code: bool = False, **kwargs):
+        token = _TRUST_REMOTE_CODE.set(trust_remote_code is True)
+        try:
+            return super().from_pretrained(*args, **kwargs)
+        finally:
+            _TRUST_REMOTE_CODE.reset(token)
 
     def __init__(
         self,
@@ -36,6 +52,12 @@ class Nemotron_Nano_VL_Config(PretrainedConfig):
 
         if vision_config is not None:
             assert "auto_map" in vision_config and "AutoConfig" in vision_config["auto_map"]
+            if not _TRUST_REMOTE_CODE.get():
+                raise ValueError(
+                    "The vision config of this model must be loaded from "
+                    f"custom code ({vision_config['auto_map']['AutoConfig']!r}). "
+                    "Only enable this for repositories you trust, by setting "
+                    "`trust_remote_code=True` (`--trust-remote-code`).")
             vision_auto_config = get_class_from_dynamic_module(*vision_config["auto_map"]["AutoConfig"].split("--")[::-1])
             self.vision_config = vision_auto_config(**vision_config)
         else:
