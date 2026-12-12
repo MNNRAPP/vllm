@@ -122,6 +122,7 @@ class HFConfigParser(ConfigParserBase):
             config_class = _CONFIG_REGISTRY[model_type]
             config = config_class.from_pretrained(
                 model,
+                trust_remote_code=trust_remote_code,
                 revision=revision,
                 code_revision=code_revision,
                 token=_get_hf_token(),
