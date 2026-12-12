@@ -31,7 +31,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from prometheus_client import make_asgi_app
 from prometheus_fastapi_instrumentator import Instrumentator
 from starlette.concurrency import iterate_in_threadpool
-from starlette.datastructures import URL, Headers, MutableHeaders, State
+from starlette.datastructures import Headers, MutableHeaders, State
 from starlette.routing import Mount
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from typing_extensions import assert_never
@@ -1265,6 +1265,20 @@ class AuthenticationMiddleware:
         self.app = app
         self.api_tokens = {f"Bearer {token}" for token in tokens}
 
+    @staticmethod
+    def _route_path(scope: Scope) -> str:
+        # Derive the path exactly as Starlette's router does, from the raw
+        # scope path. URL(scope=scope) rebuilds the URL from the client's
+        # Host header, so its path can differ from the route that is served.
+        path: str = scope["path"]
+        root_path: str = scope.get("root_path", "")
+        if root_path and path.startswith(root_path):
+            if path == root_path:
+                return ""
+            if path[len(root_path)] == "/":
+                return path[len(root_path):]
+        return path
+
     def __call__(self, scope: Scope, receive: Receive,
                  send: Send) -> Awaitable[None]:
         if scope["type"] not in ("http",
@@ -1272,8 +1286,7 @@ class AuthenticationMiddleware:
             # scope["type"] can be "lifespan" or "startup" for example,
             # in which case we don't need to do anything
             return self.app(scope, receive, send)
-        root_path = scope.get("root_path", "")
-        url_path = URL(scope=scope).path.removeprefix(root_path)
+        url_path = self._route_path(scope)
         headers = Headers(scope=scope)
         # Type narrow to satisfy mypy.
         if url_path.startswith("/v1") and headers.get(
