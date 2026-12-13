@@ -69,6 +69,7 @@ if TYPE_CHECKING:
     VLLM_AUDIO_FETCH_TIMEOUT: int = 10
     VLLM_MEDIA_LOADING_THREAD_COUNT: int = 8
     VLLM_MAX_AUDIO_CLIP_FILESIZE_MB: int = 25
+    VLLM_MEDIA_FETCH_MAX_SIZE_MB: int = 25
     VLLM_VIDEO_LOADER_BACKEND: str = "opencv"
     VLLM_MM_INPUT_CACHE_GIB: int = 4
     VLLM_TARGET_DEVICE: str = "cuda"
@@ -725,6 +726,13 @@ environment_variables: dict[str, Callable[[], Any]] = {
     # Default is 25 MB
     "VLLM_MAX_AUDIO_CLIP_FILESIZE_MB":
     lambda: int(os.getenv("VLLM_MAX_AUDIO_CLIP_FILESIZE_MB", "25")),
+
+    # Maximum size in MB of a single image, audio or video file downloaded
+    # from an HTTP(S) URL when serving multimodal models. Downloads are
+    # aborted as soon as this many bytes have been received.
+    # Default is 25 MB
+    "VLLM_MEDIA_FETCH_MAX_SIZE_MB":
+    lambda: int(os.getenv("VLLM_MEDIA_FETCH_MAX_SIZE_MB", "25")),
 
     # Backend for Video IO
     # - "opencv": Default backend that uses OpenCV stream buffered backend.
