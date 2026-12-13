@@ -640,6 +640,8 @@ class _ModelRegistry:
 
         auto_map: dict[str, str] = getattr(model_config.hf_config, "auto_map",
                                            None) or dict()
+        # Importing an auto_map entry executes Python from the model repo.
+        trust_remote_code = getattr(model_config, "trust_remote_code", False)
 
         # Make sure that config class is always initialized before model class,
         # otherwise the model class won't be able to access the config class,
@@ -649,29 +651,45 @@ class _ModelRegistry:
         #     "AutoModel": "<your-repo-name>--<config-name>",
         #     "AutoModelFor<Task>": "<your-repo-name>--<config-name>",
         # },
-        for prefix in ("AutoConfig", "AutoModel"):
-            for name, module in auto_map.items():
-                if name.startswith(prefix):
-                    try_get_class_from_dynamic_module(
-                        module,
-                        model_config.model,
-                        revision=model_config.revision,
-                        warn_on_fail=False,
-                    )
+        if trust_remote_code:
+            for prefix in ("AutoConfig", "AutoModel"):
+                for name, module in auto_map.items():
+                    if name.startswith(prefix):
+                        try_get_class_from_dynamic_module(
+                            module,
+                            model_config.model,
+                            revision=model_config.revision,
+                            warn_on_fail=False,
+                        )
 
         model_module = getattr(transformers, architecture, None)
 
         if model_module is None:
-            for name, module in auto_map.items():
-                if name.startswith("AutoModel"):
-                    model_module = try_get_class_from_dynamic_module(
-                        module,
-                        model_config.model,
-                        revision=model_config.revision,
-                        warn_on_fail=True,
-                    )
-                    if model_module is not None:
-                        break
+            custom_modules = [
+                module for name, module in auto_map.items()
+                if name.startswith("AutoModel")
+            ]
+            if custom_modules and not trust_remote_code:
+                if model_config.model_impl != "transformers":
+                    return None
+
+                raise ValueError(
+                    f"{architecture!r} is not a registered model in the "
+                    "Transformers library and loading it from the model "
+                    "config's 'auto_map' requires executing code from the "
+                    "model repository. If you trust this repository, set "
+                    "`trust_remote_code=True` in LLM or use the "
+                    "`--trust-remote-code` flag in the CLI.")
+
+            for module in custom_modules:
+                model_module = try_get_class_from_dynamic_module(
+                    module,
+                    model_config.model,
+                    revision=model_config.revision,
+                    warn_on_fail=True,
+                )
+                if model_module is not None:
+                    break
             else:
                 if model_config.model_impl != "transformers":
                     return None

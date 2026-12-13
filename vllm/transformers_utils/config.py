@@ -120,6 +120,13 @@ class HFConfigParser(ConfigParserBase):
 
         if model_type in _CONFIG_REGISTRY:
             config_class = _CONFIG_REGISTRY[model_type]
+            if (getattr(config_class, "loads_remote_code", False)
+                    and not trust_remote_code):
+                raise RuntimeError(
+                    f"Loading a model config of type {model_type!r} executes "
+                    "code from the model repository. If you trust this "
+                    "repository, set `trust_remote_code=True` in LLM or use "
+                    "the `--trust-remote-code` flag in the CLI.")
             config = config_class.from_pretrained(
                 model,
                 revision=revision,

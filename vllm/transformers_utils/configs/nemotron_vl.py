@@ -18,6 +18,8 @@ from transformers.dynamic_module_utils import get_class_from_dynamic_module
 class Nemotron_Nano_VL_Config(PretrainedConfig):
     model_type = 'Llama_Nemotron_Nano_VL'
     is_composition = True
+    # vision_config is built from a class imported out of its auto_map.
+    loads_remote_code = True
 
     def __init__(
         self,
