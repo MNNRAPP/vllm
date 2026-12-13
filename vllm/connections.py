@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
+import contextlib
 import socket
 import threading
 import time
@@ -56,10 +57,8 @@ def _shutdown_response_socket(response: requests.Response) -> None:
         sock = getattr(getattr(fp, "raw", None), "_sock", None)
 
     if sock is not None:
-        try:
+        with contextlib.suppress(OSError):
             sock.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
     else:
         response.close()
 
