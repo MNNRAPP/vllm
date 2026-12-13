@@ -1258,17 +1258,34 @@ class AuthenticationMiddleware:
     -----
     There are two cases in which authentication is skipped:
         1. The HTTP method is OPTIONS.
-        2. The request path doesn't start with /v1 (e.g. /health).
+        2. The request path is a health or monitoring endpoint listed in
+           ``UNAUTHENTICATED_PATHS`` (or under ``/metrics/``).
+    Every other path, including inference routes outside /v1 such as
+    /invocations and admin routes such as /scale_elastic_ep, requires the
+    token.
     """
+
+    UNAUTHENTICATED_PATHS = frozenset({
+        "/health",
+        "/ping",
+        "/load",
+        "/version",
+        "/metrics",
+    })
 
     def __init__(self, app: ASGIApp, tokens: list[str]) -> None:
         self.app = app
         self.api_tokens = {f"Bearer {token}" for token in tokens}
 
+    @classmethod
+    def _is_unauthenticated_path(cls, url_path: str) -> bool:
+        return (url_path in cls.UNAUTHENTICATED_PATHS
+                or url_path.startswith("/metrics/"))
+
     def __call__(self, scope: Scope, receive: Receive,
                  send: Send) -> Awaitable[None]:
-        if scope["type"] not in ("http",
-                                 "websocket") or scope["method"] == "OPTIONS":
+        if scope["type"] not in ("http", "websocket") or (
+                scope["type"] == "http" and scope["method"] == "OPTIONS"):
             # scope["type"] can be "lifespan" or "startup" for example,
             # in which case we don't need to do anything
             return self.app(scope, receive, send)
@@ -1276,7 +1293,7 @@ class AuthenticationMiddleware:
         url_path = URL(scope=scope).path.removeprefix(root_path)
         headers = Headers(scope=scope)
         # Type narrow to satisfy mypy.
-        if url_path.startswith("/v1") and headers.get(
+        if not self._is_unauthenticated_path(url_path) and headers.get(
                 "Authorization") not in self.api_tokens:
             response = JSONResponse(content={"error": "Unauthorized"},
                                     status_code=401)
