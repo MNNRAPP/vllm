@@ -238,6 +238,17 @@ class TestRenderEmbedPrompt:
         assert results[0]["cache_salt"] == "test_salt"
 
     @pytest.mark.asyncio
+    async def test_unsalted_prompts_get_distinct_salts(self, renderer):
+        tokens = [101, 7592, 2088]
+        first = await renderer.render_prompt(prompt_or_prompts=tokens,
+                                             config=RenderConfig())
+        second = await renderer.render_prompt(prompt_or_prompts=tokens,
+                                              config=RenderConfig())
+        assert first[0]["cache_salt"]
+        assert second[0]["cache_salt"]
+        assert first[0]["cache_salt"] != second[0]["cache_salt"]
+
+    @pytest.mark.asyncio
     async def test_multiple_prompt_embeds(self, renderer):
         # Create multiple test tensors
         test_tensors = [
