@@ -1238,8 +1238,11 @@ def local_asset_server() -> Generator[LocalAssetServer, None, None]:
     The server currently servers images at:
     http://127.0.0.1:<port>/<name>.<ext>
     """
-    with LocalAssetServer() as srv:
-        yield srv
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("VLLM_MEDIA_URL_ALLOW_PRIVATE_NETWORK", "1")
+        mp.setenv("VLLM_MEDIA_FETCH_MAX_BYTES", str(64 * 1024 * 1024))
+        with LocalAssetServer() as srv:
+            yield srv
 
 
 @pytest.fixture
