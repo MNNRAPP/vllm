@@ -68,6 +68,8 @@ if TYPE_CHECKING:
     VLLM_VIDEO_FETCH_TIMEOUT: int = 30
     VLLM_AUDIO_FETCH_TIMEOUT: int = 10
     VLLM_MEDIA_LOADING_THREAD_COUNT: int = 8
+    VLLM_MEDIA_URL_ALLOW_PRIVATE_NETWORK: bool = False
+    VLLM_MEDIA_FETCH_MAX_BYTES: int = 5 * 1024 * 1024
     VLLM_MAX_AUDIO_CLIP_FILESIZE_MB: int = 25
     VLLM_VIDEO_LOADER_BACKEND: str = "opencv"
     VLLM_MM_INPUT_CACHE_GIB: int = 4
@@ -719,6 +721,18 @@ environment_variables: dict[str, Callable[[], Any]] = {
     # Default is 8
     "VLLM_MEDIA_LOADING_THREAD_COUNT":
     lambda: int(os.getenv("VLLM_MEDIA_LOADING_THREAD_COUNT", "8")),
+
+    # If set, HTTP(S) media URLs may resolve to loopback, private,
+    # link-local and other non-public addresses. By default such
+    # connections are refused, including after redirects.
+    "VLLM_MEDIA_URL_ALLOW_PRIVATE_NETWORK":
+    lambda: os.getenv("VLLM_MEDIA_URL_ALLOW_PRIVATE_NETWORK", "0").lower() in
+    ("1", "true"),
+
+    # Maximum number of bytes read from a single HTTP(S) media URL.
+    # Default is 5 MiB
+    "VLLM_MEDIA_FETCH_MAX_BYTES":
+    lambda: int(os.getenv("VLLM_MEDIA_FETCH_MAX_BYTES", str(5 * 1024 * 1024))),
 
     # Maximum filesize in MB for a single audio file when processing
     # speech-to-text requests. Files larger than this will be rejected.

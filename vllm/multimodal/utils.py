@@ -125,7 +125,11 @@ class MediaConnector:
 
         if url_spec.scheme.startswith("http"):
             connection = self.connection
-            data = connection.get_bytes(url, timeout=fetch_timeout)
+            data = connection.get_bytes(
+                url,
+                timeout=fetch_timeout,
+                max_bytes=envs.VLLM_MEDIA_FETCH_MAX_BYTES,
+            )
 
             return media_io.load_bytes(data)
 
@@ -150,7 +154,11 @@ class MediaConnector:
 
         if url_spec.scheme.startswith("http"):
             connection = self.connection
-            data = await connection.async_get_bytes(url, timeout=fetch_timeout)
+            data = await connection.async_get_bytes(
+                url,
+                timeout=fetch_timeout,
+                max_bytes=envs.VLLM_MEDIA_FETCH_MAX_BYTES,
+            )
             future = loop.run_in_executor(global_thread_pool,
                                           media_io.load_bytes, data)
             return await future
