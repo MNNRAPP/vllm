@@ -59,7 +59,7 @@ from vllm.entrypoints.openai.protocol import (ChatCompletionRequest,
 from vllm.entrypoints.openai.serving_models import OpenAIServingModels
 from vllm.entrypoints.openai.tool_parsers import ToolParser
 from vllm.entrypoints.renderer import (BaseRenderer, CompletionRenderer,
-                                       RenderConfig)
+                                       RenderConfig, resolve_cache_salt)
 # yapf: enable
 from vllm.inputs.data import PromptType
 from vllm.inputs.data import TokensPrompt as EngineTokensPrompt
@@ -845,8 +845,8 @@ class OpenAIServing:
         if request.mm_processor_kwargs is not None:
             engine_prompt["mm_processor_kwargs"] = request.mm_processor_kwargs
 
-        if hasattr(request, "cache_salt") and request.cache_salt is not None:
-            engine_prompt["cache_salt"] = request.cache_salt
+        engine_prompt["cache_salt"] = resolve_cache_salt(
+            getattr(request, "cache_salt", None))
 
         return conversation, [request_prompt], [engine_prompt]
 
@@ -862,6 +862,8 @@ class OpenAIServing:
         **kwargs,
     ):
         orig_priority = priority
+        cache_salt = resolve_cache_salt(engine_prompt.get("cache_salt"))
+        engine_prompt["cache_salt"] = cache_salt
         while True:
             self._log_inputs(
                 request_id,
@@ -897,7 +899,7 @@ class OpenAIServing:
             # Render the next prompt token ids.
             prompt_token_ids = context.render_for_completion()
             engine_prompt = EngineTokensPrompt(
-                prompt_token_ids=prompt_token_ids)
+                prompt_token_ids=prompt_token_ids, cache_salt=cache_salt)
             request_prompt = prompt_token_ids
             # Update the sampling params.
             sampling_params.max_tokens = self.max_model_len - len(

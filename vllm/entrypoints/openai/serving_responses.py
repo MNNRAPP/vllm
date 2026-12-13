@@ -66,6 +66,7 @@ from vllm.entrypoints.openai.protocol import (DeltaMessage, ErrorResponse,
 # yapf: enable
 from vllm.entrypoints.openai.serving_engine import OpenAIServing
 from vllm.entrypoints.openai.serving_models import OpenAIServingModels
+from vllm.entrypoints.renderer import resolve_cache_salt
 from vllm.entrypoints.tool_server import ToolServer
 from vllm.inputs.data import TokensPrompt as EngineTokensPrompt
 from vllm.logger import init_logger
@@ -436,9 +437,7 @@ class OpenAIServingResponses(OpenAIServing):
         prompt_token_ids = render_for_completion(messages)
         engine_prompt = EngineTokensPrompt(prompt_token_ids=prompt_token_ids)
 
-        # Add cache_salt if provided in the request
-        if request.cache_salt is not None:
-            engine_prompt["cache_salt"] = request.cache_salt
+        engine_prompt["cache_salt"] = resolve_cache_salt(request.cache_salt)
 
         return messages, [prompt_token_ids], [engine_prompt]
 

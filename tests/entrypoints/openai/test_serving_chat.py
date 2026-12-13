@@ -545,10 +545,15 @@ async def test_serving_chat_did_set_correct_cache_salt(model_type):
         }],
     )
 
-    # By default, cache_salt in the engine prompt is not set
+    # Without a client salt, each request gets its own server-side salt so
+    # unsalted callers never share prefix-cache entries.
     with suppress(Exception):
         await serving_chat.create_chat_completion(req)
-    assert "cache_salt" not in mock_engine.generate.call_args.args[0]
+    first_salt = mock_engine.generate.call_args.args[0]["cache_salt"]
+    with suppress(Exception):
+        await serving_chat.create_chat_completion(req)
+    second_salt = mock_engine.generate.call_args.args[0]["cache_salt"]
+    assert first_salt and second_salt and first_salt != second_salt
 
     # Test with certain cache_salt
     req.cache_salt = "test_salt"

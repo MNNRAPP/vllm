@@ -3,8 +3,9 @@
 
 import asyncio
 import io
+import secrets
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Optional, Union
 
 import pybase64
@@ -17,6 +18,20 @@ from vllm.inputs.data import TokensPrompt as EngineTokensPrompt
 from vllm.inputs.parse import parse_and_batch_prompt
 from vllm.transformers_utils.tokenizer import AnyTokenizer
 from vllm.utils import AsyncMicrobatchTokenizer
+
+
+def resolve_cache_salt(cache_salt: Optional[str]) -> str:
+    """Return the prefix-cache salt to attach to a server request.
+
+    The prefix cache is shared by every caller of the server, and the
+    number of cached prompt tokens is visible to callers (usage details,
+    prefill latency). Unsalted requests would all share one namespace and
+    let any caller probe another caller's prompt, so a request without a
+    client-provided salt gets a fresh random one that nobody else knows.
+    """
+    if cache_salt is not None:
+        return cache_salt
+    return secrets.token_hex(16)
 
 
 @dataclass(frozen=True)
@@ -201,6 +216,8 @@ class CompletionRenderer(BaseRenderer):
         if truncate_prompt_tokens == 0:
             return []
 
+        cache_salt = resolve_cache_salt(config.cache_salt)
+
         # Parse and batch the input prompts
         batch_inputs = parse_and_batch_prompt(prompt_or_prompts)
 
@@ -213,7 +230,7 @@ class CompletionRenderer(BaseRenderer):
                 task = self._maybe_detokenize(prompt_input["content"],
                                               config.max_length,
                                               truncate_prompt_tokens,
-                                              config.cache_salt,
+                                              cache_salt,
                                               config.needs_detokenization)
             else:
                 # Text input
@@ -221,7 +238,7 @@ class CompletionRenderer(BaseRenderer):
                                       config.max_length,
                                       truncate_prompt_tokens,
                                       config.add_special_tokens,
-                                      config.cache_salt)
+                                      cache_salt)
             tasks.append(task)
 
         # Wait for all text tokenization to finish
@@ -248,6 +265,8 @@ class CompletionRenderer(BaseRenderer):
         if truncate_prompt_tokens == 0:
             return []
 
+        config = replace(config,
+                         cache_salt=resolve_cache_salt(config.cache_salt))
         rendered: list[Union[EngineTokensPrompt, EngineEmbedsPrompt]] = []
 
         if prompt_embeds is not None:
